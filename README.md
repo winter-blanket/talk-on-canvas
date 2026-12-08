@@ -128,3 +128,5 @@ talk-on-canvas/
 ## 라이선스
 
 MIT
+
+- 문의: winter.blanket.22@gmail.com
