@@ -26,6 +26,7 @@
     --ok: #7ee2a8;
     --warn: #ff9f8f;
     --ask: #c4a7ff;
+    --cite: #f2b35b;   /* 링크가 아닌 자료의 [n] — 본문색도 링크색도 아닌 색 */
     --radius: 10px;
     --font: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", system-ui, "Noto Sans KR", sans-serif;
     --mono: ui-monospace, SFMono-Regular, "SF Mono", "JetBrains Mono", Menlo, monospace;
@@ -49,6 +50,7 @@
       --ok: #137a4a;
       --warn: #b23a20;
       --ask: #6b45c9;
+      --cite: #a8590b;
     }
   }
   :root[data-theme="light"] {
@@ -67,6 +69,7 @@
     --ok: #137a4a;
     --warn: #b23a20;
     --ask: #6b45c9;
+    --cite: #a8590b;
   }
   :root[data-theme="dark"] { color-scheme: dark; }
 
@@ -413,6 +416,40 @@
     .out-actions { top: 16px; right: 16px; }
   }
 
+  /* 인용 표시 — 문장 끝의 [1]. 링크 자료는 하이퍼링크 색으로 새 탭에 열리고, 링크가 아닌 자료는 --cite 색(본문색도 링크색도 아님)
+     — 출처가 있는 문장이 링크 여부와 상관없이 눈에 띄게 */
+  a.cite {
+    color: var(--cite); text-decoration: none; cursor: default;
+    font-size: .86em; font-variant-numeric: tabular-nums; margin-left: 1px; white-space: nowrap;
+  }
+  a.cite[href] { color: var(--accent); cursor: pointer; }
+  a.cite[href]:hover { text-decoration: underline; }
+  a.cite[data-missing] { color: var(--warn); text-decoration: underline dotted; }
+  #cite-tip {
+    position: fixed; z-index: 70; display: none; max-width: 360px; pointer-events: none;
+    padding: 7px 11px; border-radius: 8px; font-size: 12.5px; line-height: 1.45;
+    background: var(--bg-raise); color: var(--ink); border: 1px solid var(--line);
+    box-shadow: 0 6px 20px rgba(0,0,0,.28);
+  }
+  #cite-tip.show { display: block; }
+  #cite-tip .tip-title { display: block; font-weight: 650; }
+  #cite-tip .tip-src { display: block; color: var(--ink-faint); font-size: 11.5px; margin-top: 2px; }
+  #cite-tip .tip-src:empty { display: none; }
+
+  /* 참고자료 탭 — 번호는 data-ref 를 그대로 보인다(목록 순서가 아니라 본문의 [n] 과 같은 번호) */
+  ol.refs-list { list-style: none; padding-left: 0; margin: 0; }
+  ol.refs-list > li { position: relative; padding: 9px 0 9px 44px; margin: 0; border-bottom: 1px solid var(--line-soft); }
+  ol.refs-list > li:last-child { border-bottom: none; }
+  ol.refs-list > li::before {
+    content: "[" attr(data-ref) "]"; position: absolute; left: 0; top: 9px;
+    font-family: var(--mono); font-size: 12.5px; color: var(--ink-faint);
+  }
+  ol.refs-list .ref-title { font-weight: 600; }
+  ol.refs-list a.ref-title { color: var(--accent); }
+  ol.refs-list > li:not(:has(a.ref-title))::before { color: var(--cite); }
+  ol.refs-list .ref-src { display: block; color: var(--ink-faint); font-size: 13px; }
+  ol.refs-list > li:target, ol.refs-list > li.pulse { background: color-mix(in oklab, var(--accent) 10%, transparent); }
+
   /* 상단 아이콘 버튼 — 테마 전환 */
   .rail-actions .icon-btn {
     width: 27px; height: 27px; padding: 0;
@@ -458,6 +495,7 @@
       <button class="tab" type="button" data-pane="todo"><span data-i18n="tabTodo">할 일 목록</span><span class="tab-mark"></span></button>
       <button class="tab is-active" type="button" data-pane="body"><span data-i18n="tabBody">본문</span><span class="tab-mark"></span></button>
       <button class="tab" type="button" data-pane="out" hidden><span data-i18n="tabOut">산출물</span><span class="tab-mark"></span></button>
+      <button class="tab" type="button" data-pane="refs" hidden><span data-i18n="tabRefs">참고자료</span><span class="tab-mark"></span></button>
       <button class="tab" type="button" data-pane="hl"><span data-i18n="tabHl">형광펜 모아보기</span><span class="tab-mark"></span></button>
     </nav>
   </header>
@@ -517,7 +555,24 @@
       </main>
     </section>
 
-    <!-- 탭 4 — 형광펜 모아보기 (브라우저가 그린다. Claude 는 편집하지 않는다) -->
+    <!-- 탭 4 — 참고자료 (본문의 [n] 이 가리키는 자료. 첫 자료가 생기면 탭이 나타난다) -->
+    <section class="pane" data-pane="refs">
+      <div class="pane-scroll">
+        <div class="wrap">
+          <div id="refs">
+            <section class="card refs" id="sec-refs" data-rev="0">
+              <h2><span data-i18n="tabRefs">참고자료</span></h2>
+              <ol class="refs-list">
+<!-- REFS_INSERT -->
+              </ol>
+            </section>
+          </div>
+          <p class="pane-empty" id="refs-empty" hidden data-i18n="refsEmpty">아직 참고자료가 없습니다.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 탭 5 — 형광펜 모아보기 (브라우저가 그린다. Claude 는 편집하지 않는다) -->
     <section class="pane has-rail" data-pane="hl">
       <aside class="rail">
         <div class="rail-head">
@@ -569,8 +624,9 @@
   var I18N = {
     ko: {
       repo: "GitHub 저장소 열기", hl: "형광펜", pause: "일시정지", resume: "자동 갱신 켜기",
-      tabTodo: "할 일 목록", tabBody: "본문", tabOut: "산출물", tabHl: "형광펜 모아보기",
-      todoEmpty: "아직 할 일이 없습니다.", outEmpty: "아직 산출물이 없습니다.",
+      tabTodo: "할 일 목록", tabBody: "본문", tabOut: "산출물", tabRefs: "참고자료", tabHl: "형광펜 모아보기",
+      todoEmpty: "아직 할 일이 없습니다.", outEmpty: "아직 산출물이 없습니다.", refsEmpty: "아직 참고자료가 없습니다.",
+      citeMissing: function (n) { return "참고자료 탭에 [" + n + "] 번이 없습니다"; },
       hlEmpty: "화면 오른쪽 위 형광펜 버튼을 누르고 기억해두고 싶은 문장을 드래그해 주세요.",
       sort: "정렬", sortDesc: "최근 생성순", sortAsc: "과거 생성순", tocCollapse: "목차 접기", tocExpand: "목차 펼치기",
       top: "맨 위로", toast: "갱신됨", toastMore: "갱신됨 · 새 내용 보기 →",
@@ -587,8 +643,9 @@
     },
     en: {
       repo: "Open GitHub repository", hl: "Highlighter", pause: "Pause", resume: "Resume updates",
-      tabTodo: "To-do list", tabBody: "Content", tabOut: "Deliverables", tabHl: "Highlights",
-      todoEmpty: "No to-dos yet.", outEmpty: "No deliverables yet.",
+      tabTodo: "To-do list", tabBody: "Content", tabOut: "Deliverables", tabRefs: "References", tabHl: "Highlights",
+      todoEmpty: "No to-dos yet.", outEmpty: "No deliverables yet.", refsEmpty: "No references yet.",
+      citeMissing: function (n) { return "[" + n + "] is not in the References tab"; },
       hlEmpty: "Turn on the Highlighter button at the top right, then drag over any sentence you want to remember.",
       sort: "Sort", sortDesc: "Newest first", sortAsc: "Oldest first", tocCollapse: "Collapse contents", tocExpand: "Expand contents",
       top: "Back to top", toast: "Updated", toastMore: "Updated · See what's new →",
@@ -669,7 +726,7 @@
 
   /* ---------- 탭 ---------- */
 
-  var PANES = ["todo", "body", "out", "hl"];
+  var PANES = ["todo", "body", "out", "refs", "hl"];
   var tabs = {}, panes = {}, marks = {};
   PANES.forEach(function (k) {
     tabs[k] = document.querySelector('.tabs .tab[data-pane="' + k + '"]');
@@ -678,7 +735,7 @@
   });
 
   // 형광펜 모아보기는 사용자가 칠한 것만 담으므로 '바뀜' 감시에서 뺀다
-  var WATCHED = ["todo", "body", "out"];
+  var WATCHED = ["todo", "body", "out", "refs"];
 
   var active = sessionStorage.getItem(SKEY + ":tab");
   if (PANES.indexOf(active) < 0) active = "body";
@@ -686,7 +743,7 @@
   // 숨은 탭이 바뀐 것을 놓치지 않도록, 탭별 내용 지문을 들고 비교한다.
   var sig = {};
   function paneSig(k) {
-    var id = k === "todo" ? "todo" : k === "out" ? "outputs" : "content";
+    var id = k === "todo" ? "todo" : k === "out" ? "outputs" : k === "refs" ? "refs" : "content";
     // 형광펜은 사용자가 칠한 것이라 '바뀜' 신호에서 뺀다
     return document.getElementById(id).innerHTML.replace(/<\/?x-hl[^>]*>/g, "");
   }
@@ -742,6 +799,15 @@
 
     // 할 일 카드는 갱신 때마다 파일 내용(한국어 라벨)으로 통째 교체된다 — 형광펜을 다시 칠하기 전에 라벨부터 맞춘다
     applyI18n(document.getElementById("todo"));
+    applyI18n(document.getElementById("refs"));
+
+    // 인용 [n] 을 참고자료와 잇는다 — 형광펜이 글자 위치로 다시 칠해지므로 칠하기 전에 해 둔다
+    var refCount = renderCites();
+    var refsSec = document.getElementById("sec-refs");
+    if (refsSec) refsSec.classList.toggle("fresh", refsSec.dataset.rev === rev);
+    tabs.refs.hidden = refCount === 0;
+    document.getElementById("refs-empty").hidden = refCount > 0;
+    if (!refCount && active === "refs") showTab("body");
 
     // 표는 가로 스크롤 컨테이너로 감싼다
     Array.prototype.forEach.call(document.querySelectorAll(".pane table"), function (t) {
@@ -954,6 +1020,71 @@
     el.addEventListener("scroll", renderTop, { passive: true });
   });
   window.addEventListener("scroll", renderTop, { passive: true });
+
+  /* ---------- 인용 · 참고자료 ---------- */
+
+  // 본문에는 <a class="cite" data-ref="1">[1]</a> 만 쓰고, 자료는 참고자료 탭의 <li data-ref="1"> 하나에만 적는다.
+  // 링크인지 · 제목 · 출처는 그 li 에서 읽어 [n] 에 입힌다 — 자료 하나를 고치면 그 자료를 가리키는 [n] 이 전부 따라온다.
+  function refInfo(li) {
+    var t = li.querySelector(".ref-title");
+    var a = li.querySelector("a.ref-title[href]") || li.querySelector("a[href]");
+    var href = a && /^https?:/i.test(a.getAttribute("href") || "") ? a.href : "";
+    var src = li.querySelector(".ref-src");
+    return {
+      n: li.dataset.ref,
+      title: ((t || a || li).textContent || "").replace(/\s+/g, " ").trim(),
+      src: src ? src.textContent.replace(/\s+/g, " ").trim() : "",
+      href: href
+    };
+  }
+  var refMap = {};
+  function renderCites() {
+    refMap = {};
+    var lis = document.querySelectorAll("#refs ol.refs-list > li[data-ref]");
+    Array.prototype.forEach.call(lis, function (li) {
+      var r = refInfo(li);
+      li.id = "ref-" + r.n;
+      refMap[r.n] = r;
+      Array.prototype.forEach.call(li.querySelectorAll("a[href]"), function (a) {
+        if (/^https?:/i.test(a.getAttribute("href") || "")) { a.target = "_blank"; a.rel = "noopener noreferrer"; }
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("a.cite[data-ref]"), function (c) {
+      var n = String(c.dataset.ref).trim(), r = refMap[n], label = "[" + n + "]";
+      if (c.textContent !== label) c.textContent = label;
+      c.toggleAttribute("data-missing", !r);
+      if (r && r.href) {
+        c.href = r.href; c.target = "_blank"; c.rel = "noopener noreferrer";
+      } else {
+        c.removeAttribute("href"); c.removeAttribute("target"); c.removeAttribute("rel");
+      }
+      c.removeAttribute("title");  // 브라우저 기본 툴팁 대신 아래 citeTip 이 바로 뜬다
+      c.setAttribute("aria-label", r ? label + " " + r.title : T.citeMissing(n));
+    });
+    return lis.length;
+  }
+
+  // [n] 위에 마우스를 올리면 자료 제목(과 출처)을 바로 띄운다. 기본 title 툴팁은 1초쯤 늦게 떠서 쓰지 않는다
+  var citeTip = document.createElement("div");
+  citeTip.id = "cite-tip";
+  citeTip.setAttribute("role", "tooltip");
+  citeTip.innerHTML = '<span class="tip-title"></span><span class="tip-src"></span>';
+  document.body.appendChild(citeTip);
+  function hideCiteTip() { citeTip.classList.remove("show"); }
+  document.addEventListener("mouseover", function (ev) {
+    var c = ev.target.closest && ev.target.closest("a.cite[data-ref]");
+    if (!c) { hideCiteTip(); return; }
+    var n = String(c.dataset.ref).trim(), r = refMap[n];
+    citeTip.querySelector(".tip-title").textContent = r ? r.title : T.citeMissing(n);
+    citeTip.querySelector(".tip-src").textContent = r ? (r.src || (r.href ? r.href.replace(/^https?:\/\//, "").replace(/\/$/, "") : "")) : "";
+    citeTip.classList.add("show");
+    var rc = c.getBoundingClientRect(), w = citeTip.offsetWidth, h = citeTip.offsetHeight;
+    var top = rc.top - h - 6;
+    if (top < 6) top = rc.bottom + 6;
+    citeTip.style.top = top + "px";
+    citeTip.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, rc.left + rc.width / 2 - w / 2)) + "px";
+  });
+  ["scroll", "wheel"].forEach(function (t) { window.addEventListener(t, hideCiteTip, { passive: true, capture: true }); });
 
   /* ---------- 형광펜 ---------- */
 
@@ -1421,10 +1552,27 @@
     var body = sec.cloneNode(true);
     var h = body.querySelector(":scope > h2");
     if (h) h.remove();
+    var blocks = blocksOf(body, []);
+    // 카드가 인용한 자료를 끝에 '참고자료' 로 붙인다 — 내보낸 문서만 떼어 읽어도 [n] 이 무엇인지 알 수 있게
+    var used = [];
+    Array.prototype.forEach.call(sec.querySelectorAll("a.cite[data-ref]"), function (c) {
+      var n = String(c.dataset.ref).trim();
+      if (refMap[n] && used.indexOf(n) < 0) used.push(n);
+    });
+    if (used.length) {
+      used.sort(function (a, b) { return (parseFloat(a) || 0) - (parseFloat(b) || 0); });
+      blocks.push({ t: "h", level: 2, runs: [{ text: T.tabRefs, b: true }] });
+      blocks.push({ t: "list", ordered: false, start: 1, items: used.map(function (n) {
+        var r = refMap[n], runs = [{ text: "[" + n + "] " }, { text: r.title, href: r.href || undefined }];
+        if (r.src) runs.push({ text: " — " + r.src });
+        else if (r.href) runs.push({ text: " — " + r.href });
+        return { runs: runs, subs: [] };
+      }) });
+    }
     return {
       title: h2 ? h2.textContent.replace(/\s+/g, " ").trim() : sec.id,
       canvas: document.getElementById("doc-title").textContent.trim(),
-      blocks: blocksOf(body, [])
+      blocks: blocks
     };
   }
 
@@ -2013,6 +2161,9 @@
     document.getElementById("content").innerHTML = doc.getElementById("content").innerHTML;
     var outsNew = doc.getElementById("outputs");
     if (outsNew) document.getElementById("outputs").innerHTML = outsNew.innerHTML;
+    var refsNew = doc.getElementById("refs");
+    if (refsNew) document.getElementById("refs").innerHTML = refsNew.innerHTML;
+    hideCiteTip();
     hideOutMenu();
     document.getElementById("doc-title").textContent = doc.getElementById("doc-title").textContent;
     document.title = doc.title;
