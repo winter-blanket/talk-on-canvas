@@ -4,7 +4,8 @@
 #   bash canvas.sh open "<제목>" [저장경로] [ko|en]   캔버스 생성 + 로컬 서버 + 브라우저 열기 (저장경로는 파일 또는 폴더, 언어는 UI 라벨)
 #   bash canvas.sh list [폴더]                기존 캔버스 목록 (최근 수정순, 이어 쓰기 후보 판단용)
 #   bash canvas.sh resume <저장경로>          기존 캔버스를 그대로 두고 서버 + 브라우저만 다시 열기
-#   bash canvas.sh stop <저장경로>            해당 캔버스의 로컬 서버 종료
+#   bash canvas.sh stop <저장경로>            해당 캔버스 폴더의 로컬 서버 종료 (같은 폴더 캔버스 공용)
+#   로컬 서버 포트는 캔버스 폴더마다 고정이다(7420~7519, 폴더 경로 해시). 재부팅 뒤 resume 하면 같은 주소로 다시 뜬다.
 set -uo pipefail
 
 SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -104,35 +105,76 @@ cmd_resume() {
   serve_and_open "$dest"
 }
 
+# 캔버스 폴더마다 고정 포트를 고른다. 재부팅 뒤 resume 해도 같은 주소가 되어,
+# 브라우저가 복원한 옛 탭을 새로고침만 하면 다시 열린다.
+# 출력: "reuse <port>" (그 포트가 이미 이 캔버스를 서빙 중) | "start <port>" (빈 포트) | 빈 줄 (못 찾음)
+pick_port() {
+  python3 - "$1" <<'PY'
+import os, socket, sys, urllib.request, urllib.parse, zlib
+dest = sys.argv[1]
+folder = os.path.realpath(os.path.dirname(dest))
+LO, N = 7420, 100
+home = LO + zlib.crc32(folder.encode('utf-8')) % N
+url_path = '/' + urllib.parse.quote(os.path.basename(dest))
+with open(dest, 'rb') as f:
+    mine = f.read()
+
+def free(p):
+    s = socket.socket()
+    # http.server 와 같이 SO_REUSEADDR — 막 내린 서버의 TIME_WAIT 때문에 고정 포트를 놓치지 않게
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    try:
+        s.bind(('127.0.0.1', p)); return True
+    except OSError:
+        return False
+    finally:
+        s.close()
+
+def serves_this(p):
+    # 포트를 쥔 서버가 이 캔버스 파일을 그대로 내주면 같은 폴더를 서빙 중인 것으로 본다
+    try:
+        with urllib.request.urlopen('http://127.0.0.1:%d%s' % (p, url_path), timeout=1) as r:
+            return r.status == 200 and r.read() == mine
+    except Exception:
+        return False
+
+for i in range(N):
+    p = LO + (home - LO + i) % N
+    if free(p):
+        print('start', p); break
+    if serves_this(p):
+        print('reuse', p); break
+PY
+}
+
 serve_and_open() {
   local dest="$1"
-  # 같은 폴더를 이미 서빙 중이면 재사용
   local pidf="${dest}.server"
-  if [ -f "$pidf" ]; then
-    local opid oport; opid="$(cut -d' ' -f1 "$pidf")"; oport="$(cut -d' ' -f2 "$pidf")"
-    if kill -0 "$opid" 2>/dev/null; then
-      echo "CANVAS=$dest"; echo "URL=http://127.0.0.1:${oport}/$(basename "$dest")"; echo "MODE=http(reused)"
-      open_url "http://127.0.0.1:${oport}/$(basename "$dest")"
-      return 0
-    fi
+  local url_base; url_base="$(basename "$dest")"
+
+  local pick port; pick="$(pick_port "$dest")"; port="${pick#* }"
+
+  if [ "${pick%% *}" = "reuse" ]; then
+    # 같은 폴더를 서빙하는 서버가 이미 있으면 그대로 쓴다 (다른 캔버스가 띄운 서버일 수도 있다)
+    local spid; spid="$(lsof -t -nP -iTCP:"$port" -sTCP:LISTEN 2>/dev/null | head -1)"
+    if [ -n "$spid" ]; then echo "$spid $port" > "$pidf"; else rm -f "$pidf"; fi
+    local url="http://127.0.0.1:${port}/${url_base}"
+    echo "CANVAS=$dest"; echo "URL=$url"; echo "MODE=http(reused)"
+    open_url "$url"
+    return 0
   fi
 
-  local port; port="$(python3 - <<'PY'
-import socket
-for p in range(7420, 7520):
-    s = socket.socket()
-    try:
-        s.bind(('127.0.0.1', p)); s.close(); print(p); break
-    except OSError:
-        s.close()
-PY
-)"
-
-  if [ -n "$port" ]; then
-    ( cd "$(dirname "$dest")" && nohup python3 -m http.server "$port" -b 127.0.0.1 >/dev/null 2>&1 & echo $! > "$pidf.tmp" )
+  if [ "${pick%% *}" = "start" ]; then
+    # `cd && nohup ... &` 로 쓰면 목록 전체가 백그라운드 서브셸이 되어, 그 셸이 이 스크립트의 stdout 을 쥔 채 남는다.
+    # cd 를 앞에 따로 두어 서버만 백그라운드로 보낸다.
+    ( cd "$(dirname "$dest")" || exit 1; nohup python3 -m http.server "$port" -b 127.0.0.1 >/dev/null 2>&1 </dev/null & echo $! > "$pidf.tmp" )
     sleep 0.4
     local spid; spid="$(cat "$pidf.tmp" 2>/dev/null)"; rm -f "$pidf.tmp"
     if [ -n "$spid" ] && kill -0 "$spid" 2>/dev/null; then
+      # macOS 의 /usr/bin/python3 는 진짜 파이썬을 자식으로 띄우는 껍데기라 $! 가 서버가 아니다.
+      # 포트를 쥔 프로세스를 기록해야 stop 이 서버를 실제로 내린다.
+      local lpid; lpid="$(lsof -t -nP -iTCP:"$port" -sTCP:LISTEN 2>/dev/null | head -1)"
+      [ -n "$lpid" ] && spid="$lpid"
       echo "$spid $port" > "$pidf"
       local url="http://127.0.0.1:${port}/$(basename "$dest")"
       echo "CANVAS=$dest"; echo "URL=$url"; echo "MODE=http"
@@ -161,7 +203,13 @@ cmd_stop() {
   local pidf="${dest}.server"
   [ -f "$pidf" ] || { echo "서버 기록이 없습니다."; return 0; }
   local pid; pid="$(cut -d' ' -f1 "$pidf")"
-  kill "$pid" 2>/dev/null && echo "서버 종료 (pid $pid)" || echo "이미 종료됨"
+  [ "$pid" -gt 1 ] 2>/dev/null || { rm -f "$pidf"; echo "서버 기록이 잘못돼 지웠습니다."; return 0; }
+  # 서버는 폴더 단위라 같은 폴더의 다른 캔버스도 함께 내려간다 — 그 기록도 지운다
+  kill "$pid" 2>/dev/null && echo "서버 종료 (pid $pid, 같은 폴더의 캔버스 모두)" || echo "이미 종료됨"
+  local f
+  for f in "$(dirname "$dest")"/*.server; do
+    [ -f "$f" ] && [ "$(cut -d' ' -f1 "$f")" = "$pid" ] && rm -f "$f"
+  done
   rm -f "$pidf"
 }
 
