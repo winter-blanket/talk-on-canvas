@@ -28,6 +28,16 @@
 - From then on, **you see every result of the conversation on the canvas.**
 - The terminal only shows a very short note on what changed. Everything else is on the canvas in your browser.
 
+### 4. For a quick question, use `/talk-on-canvas:ask` to get the answer right in the terminal.
+
+```plain_text
+/talk-on-canvas:ask Why was option B dropped in the comparison table?
+```
+
+- Use it to ask about something on the canvas, or for a small request that doesn't need a whole card.
+- For that turn only, it **answers in the terminal in five sentences or fewer and leaves the canvas alone.**
+- It applies once. From your next message, results go to the canvas again.
+
 ## Layout
 
 ### (1) Table of contents
@@ -96,6 +106,8 @@
 
 - A local HTTP server (`127.0.0.1`) serves the folder that holds the canvas file, and the browser compares `data-rev` values to detect updates.
 - Without python3, or if no port can be bound, it falls back to `file://` mode and updates with full reloads. It never reloads while you're scrolling or selecting text (it waits until you've been idle for 5 seconds), and if nothing has changed it backs off from every 4 seconds up to every 60 seconds. Scroll position is restored per tab.
+- Each canvas folder gets a fixed port (7420–7519, derived from the folder path). If a reboot stops the server, reopening the canvas brings it back at the same address, so a tab the browser restored only needs a refresh. If another program holds that port, the next free one is used.
+- There is one server per folder, shared by every canvas in it. Stopping it closes all canvases in that folder.
 - A `<filename>.server` file (recording the pid and port) appears next to the canvas file and is removed when the server stops.
 
 ## Supported languages
@@ -111,6 +123,8 @@ talk-on-canvas/
 │   ├── plugin.json
 │   └── marketplace.json
 ├── skills/
+│   ├── ask/
+│   │   └── SKILL.md                 # /talk-on-canvas:ask: short terminal answer, canvas untouched
 │   └── talk-on-canvas/
 │       ├── SKILL.md                 # The skill itself: canvas operating rules
 │       ├── template/
