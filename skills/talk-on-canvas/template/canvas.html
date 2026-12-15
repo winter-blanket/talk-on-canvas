@@ -450,6 +450,16 @@
   ol.refs-list .ref-src { display: block; color: var(--ink-faint); font-size: 13px; }
   ol.refs-list > li:target, ol.refs-list > li.pulse { background: color-mix(in oklab, var(--accent) 10%, transparent); }
 
+  /* 히스토리 탭 — 요청 원문 + 그때 추가·수정한 본문. 파일에는 생성 순으로 쌓고 화면 순서는 다른 탭의 정렬을 따른다 */
+  ol.hist-list { list-style: none; padding-left: 0; margin: 0; display: flex; flex-direction: column-reverse; }
+  body.sort-asc ol.hist-list { flex-direction: column; }
+  ol.hist-list > li { margin: 0; padding: 14px 0; border-bottom: 1px solid var(--line-soft); }
+  ol.hist-list .hist-prompt { margin: 0 0 8px; white-space: pre-wrap; font-weight: 600; }
+  ol.hist-list ul { list-style: none; padding-left: 0; margin: 0; font-size: 14px; color: var(--ink-dim); }
+  ol.hist-list .hist-ref { font-family: var(--mono); font-size: 12px; margin-right: 8px; text-decoration: none; }
+  ol.hist-list a.hist-ref[href]:hover { text-decoration: underline; }
+  ol.hist-list .hist-ref:not([href]) { color: var(--ink-faint); }
+
   /* 상단 아이콘 버튼 — 테마 전환 */
   .rail-actions .icon-btn {
     width: 27px; height: 27px; padding: 0;
@@ -496,6 +506,7 @@
       <button class="tab is-active" type="button" data-pane="body"><span data-i18n="tabBody">본문</span><span class="tab-mark"></span></button>
       <button class="tab" type="button" data-pane="out" hidden><span data-i18n="tabOut">산출물</span><span class="tab-mark"></span></button>
       <button class="tab" type="button" data-pane="refs" hidden><span data-i18n="tabRefs">참고자료</span><span class="tab-mark"></span></button>
+      <button class="tab" type="button" data-pane="hist"><span data-i18n="tabHist">히스토리</span><span class="tab-mark"></span></button>
       <button class="tab" type="button" data-pane="hl"><span data-i18n="tabHl">형광펜 모아보기</span><span class="tab-mark"></span></button>
     </nav>
   </header>
@@ -572,7 +583,24 @@
       </div>
     </section>
 
-    <!-- 탭 5 — 형광펜 모아보기 (브라우저가 그린다. Claude 는 편집하지 않는다) -->
+    <!-- 탭 5 — 히스토리 (어떤 요청으로 어느 본문이 생기고 바뀌었는지) -->
+    <section class="pane" data-pane="hist">
+      <div class="pane-scroll">
+        <div class="wrap">
+          <div id="history">
+            <section class="card hist" id="sec-hist">
+              <h2><span data-i18n="tabHist">히스토리</span></h2>
+              <ol class="hist-list">
+<!-- HIST_APPEND -->
+              </ol>
+            </section>
+          </div>
+          <p class="pane-empty" id="hist-empty" hidden data-i18n="histEmpty">아직 히스토리가 없습니다.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 탭 6 — 형광펜 모아보기 (브라우저가 그린다. Claude 는 편집하지 않는다) -->
     <section class="pane has-rail" data-pane="hl">
       <aside class="rail">
         <div class="rail-head">
@@ -624,7 +652,7 @@
   var I18N = {
     ko: {
       repo: "GitHub 저장소 열기", hl: "형광펜", pause: "일시정지", resume: "자동 갱신 켜기",
-      tabTodo: "할 일 목록", tabBody: "본문", tabOut: "산출물", tabRefs: "참고자료", tabHl: "형광펜 모아보기",
+      tabTodo: "할 일 목록", tabBody: "본문", tabOut: "산출물", tabRefs: "참고자료", tabHist: "히스토리", histEmpty: "아직 히스토리가 없습니다.", histGone: "삭제된 섹션", tabHl: "형광펜 모아보기",
       todoEmpty: "아직 할 일이 없습니다.", outEmpty: "아직 산출물이 없습니다.", refsEmpty: "아직 참고자료가 없습니다.",
       citeMissing: function (n) { return "참고자료 탭에 [" + n + "] 번이 없습니다"; },
       hlEmpty: "화면 오른쪽 위 형광펜 버튼을 누르고 기억해두고 싶은 문장을 드래그해 주세요.",
@@ -643,7 +671,7 @@
     },
     en: {
       repo: "Open GitHub repository", hl: "Highlighter", pause: "Pause", resume: "Resume updates",
-      tabTodo: "To-do list", tabBody: "Content", tabOut: "Deliverables", tabRefs: "References", tabHl: "Highlights",
+      tabTodo: "To-do list", tabBody: "Content", tabOut: "Deliverables", tabRefs: "References", tabHist: "History", histEmpty: "No history yet.", histGone: "Removed section", tabHl: "Highlights",
       todoEmpty: "No to-dos yet.", outEmpty: "No deliverables yet.", refsEmpty: "No references yet.",
       citeMissing: function (n) { return "[" + n + "] is not in the References tab"; },
       hlEmpty: "Turn on the Highlighter button at the top right, then drag over any sentence you want to remember.",
@@ -726,7 +754,7 @@
 
   /* ---------- 탭 ---------- */
 
-  var PANES = ["todo", "body", "out", "refs", "hl"];
+  var PANES = ["todo", "body", "out", "refs", "hist", "hl"];
   var tabs = {}, panes = {}, marks = {};
   PANES.forEach(function (k) {
     tabs[k] = document.querySelector('.tabs .tab[data-pane="' + k + '"]');
@@ -755,7 +783,7 @@
       tabs[n].classList.toggle("is-active", n === k);
       panes[n].classList.toggle("is-active", n === k);
     });
-    if (k !== "hl") { sig[k] = paneSig(k); marks[k].removeAttribute("data-changed"); }
+    if (WATCHED.indexOf(k) >= 0) { sig[k] = paneSig(k); marks[k].removeAttribute("data-changed"); }
     renderMarks();
     if (k === "hl") renderHlView();
     spy();
@@ -809,6 +837,9 @@
     document.getElementById("refs-empty").hidden = refCount > 0;
     if (!refCount && active === "refs") showTab("body");
 
+    applyI18n(document.getElementById("history"));
+    renderHist();
+
     // 표는 가로 스크롤 컨테이너로 감싼다
     Array.prototype.forEach.call(document.querySelectorAll(".pane table"), function (t) {
       if (!t.parentElement.classList.contains("scroll-x")) {
@@ -861,6 +892,34 @@
     revLabel.textContent = rev;
     spy();
   }
+
+  // 히스토리의 <li data-sec="sec-…"> 앞에 본문 번호(목차 번호)와 제목을 붙인다. Claude 는 번호를 쓰지 않는다
+  function renderHist() {
+    var secs = Array.prototype.slice.call(document.querySelectorAll("#content section.card"));
+    Array.prototype.forEach.call(document.querySelectorAll("#history li[data-sec]"), function (li) {
+      var ref = li.querySelector(":scope > .hist-ref");
+      if (!ref) { ref = document.createElement("a"); ref.className = "hist-ref"; li.insertBefore(ref, li.firstChild); }
+      var i = -1;
+      secs.forEach(function (s, n) { if (s.id === li.dataset.sec) i = n; });
+      if (i < 0) { ref.textContent = T.histGone; ref.removeAttribute("href"); return; }
+      var h2 = secs[i].querySelector("h2");
+      ref.textContent = "#" + (i + 1) + " " + (h2 ? h2.textContent.trim() : secs[i].id);
+      ref.href = "#" + secs[i].id;
+    });
+    var empty = !document.querySelector("#history ol.hist-list > li");
+    document.getElementById("history").hidden = empty;
+    document.getElementById("hist-empty").hidden = !empty;
+    tabs.hist.toggleAttribute("data-empty", empty);
+  }
+  document.getElementById("history").addEventListener("click", function (ev) {
+    var a = ev.target.closest("a.hist-ref[href]");
+    if (!a) return;
+    ev.preventDefault();
+    var sec = document.getElementById(a.getAttribute("href").slice(1));
+    if (!sec) return;
+    showTab("body");
+    sec.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
 
   // 카드 묶음의 목차를 다시 그린다. 링크는 생성 순으로 만들고 화면에서만 뒤집는다(CSS)
   function buildToc(nav, secs, rev, emptyMsg) {
@@ -2163,6 +2222,8 @@
     if (outsNew) document.getElementById("outputs").innerHTML = outsNew.innerHTML;
     var refsNew = doc.getElementById("refs");
     if (refsNew) document.getElementById("refs").innerHTML = refsNew.innerHTML;
+    var histNew = doc.getElementById("history");
+    if (histNew) document.getElementById("history").innerHTML = histNew.innerHTML;
     hideCiteTip();
     hideOutMenu();
     document.getElementById("doc-title").textContent = doc.getElementById("doc-title").textContent;

@@ -62,6 +62,11 @@
 - While producing results, the AI decides on its own what counts as a to-do and records it in the **To-do list** tab.
 - Done and blocked states are kept up to date as the conversation goes on.
 
+### (4) History
+
+- The **History** tab logs each prompt as you typed it, the numbers of the sections it added or changed, and a one-sentence note for each.
+- Click a number to jump to that section. It's for recalling which request produced what once the canvas has grown.
+
 ## Customizing the plugin
 
 - Installed location: `~/.claude/plugins/cache/talk-on-canvas/talk-on-canvas/` (if you've changed `CLAUDE_CONFIG_DIR`, it's under that path instead).

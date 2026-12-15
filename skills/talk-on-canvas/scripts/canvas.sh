@@ -90,7 +90,7 @@ for f in files[:15]:
     title = re.search(r'<title>(.*?)</title>', src, re.S)
     rev = re.search(r'<html[^>]*data-rev="(\d+)"', src)
     content = src.split('<!-- SECTIONS_INSERT -->', 1)[-1]
-    heads = [text(h) for h in re.findall(r'<section class="card[^"]*"[^>]*>\s*<h2>(.*?)</h2>', content, re.S)]
+    heads = [text(h) for h in re.findall(r'<section class="card(?! hist")[^"]*"[^>]*>\s*<h2>(.*?)</h2>', content, re.S)]
     print('CANVAS=%s' % f)
     print('  title: %s' % (text(title.group(1)) if title else '?'))
     print('  updated: %s · rev %s' % (time.strftime('%Y-%m-%d %H:%M', time.localtime(os.path.getmtime(f))), rev.group(1) if rev else '?'))
