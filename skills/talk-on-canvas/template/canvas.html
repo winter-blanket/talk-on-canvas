@@ -271,6 +271,16 @@
     -webkit-mask: var(--mark-bang) center / 11px 11px no-repeat;
             mask: var(--mark-bang) center / 11px 11px no-repeat;
   }
+  /* 할 일 번호 — 생성 순(문서 순서)으로 1, 2, 3…. 프롬프트에서 "5번 해줘" 처럼 번호로 부를 수 있게 한다.
+     글자가 아니라 CSS 카운터라 취소선·형광펜·내보내기에 섞이지 않고, 예전 캔버스 파일에도 그대로 적용된다 */
+  #todo ul.check { counter-reset: todo-no; }
+  #todo ul.check > li { counter-increment: todo-no; }
+  #todo ul.check > li > .what::before {
+    content: counter(todo-no); display: inline-block; min-width: 1.7em; margin-right: 6px; padding: 0 5px;
+    box-sizing: border-box; text-align: center; vertical-align: 1px;
+    font-family: var(--mono); font-size: 11px; font-weight: 600; line-height: 1.7; color: var(--ink-faint);
+    background: var(--bg-sink); border-radius: 5px; text-decoration: none;
+  }
   /* 할 일 한 줄에 붙는 보조 표기 */
   ul.check li .why { display: block; color: var(--ink-faint); font-size: 13px; }
 
